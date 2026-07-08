@@ -8,6 +8,7 @@ A collection of small utility tools.
 - `mongo/` — MongoDB connection utilities, query runner, and portal-user permission resolver
 - `hrm/` — HRM version lookup utilities
 - `grafana/` — Grafana connectivity and API query utilities
+- `couchdb/` — Read-only CouchDB connection and query utilities (sync-internal servers)
 - `data/` — Local-only data files (gitignored). Organised by tool: `data/mongo/`, `data/firebase/`, etc. Scripts that produce output files should write here.
 - `.claude/commands/` — Custom slash commands installed by `setup.sh`
 - `.claude/skills/` — Custom skills installed by `setup.sh`
@@ -21,6 +22,7 @@ A collection of small utility tools.
 - `portal-user` — Look up portal users with full permission resolution (Users → PermissionUsers → PermissionAssignments → PermissionSets)
 - `grafana` — Connect to Grafana and query Grafana HTTP APIs
 - `mongo-sync` — Copy MongoDB collections from dev or prod to local with confirmation workflow
+- `couchdb` — Query CouchDB (read-only): list databases or fetch documents by id, `_id` prefix, Mango selector, or `_all_docs`
 
 ## Current skills
 
@@ -34,6 +36,7 @@ A collection of small utility tools.
 - Firebase service account keys (`firebaseKey*`) are gitignored — never commit them
 - Mongo scripts support `--prod` / `--local` flags to switch between dev/prod/local MongoDB URLs
 - Mongo connection URLs are stored in `mongo/.env` as `MONGO_URL_DEV`, `MONGO_URL_LOCAL`, and `MONGO_URL_PROD` (gitignored — never commit it)
+- CouchDB scripts support `--prod` (dev is default) and `--region <code>` (e.g. `bn` for Brunei; default is Malaysia, no country code). Credentials live in `couchdb/.env` as `COUCH_URL_*`, `COUCH_USER_*`, `COUCH_PASSWORD_*` (gitignored — never commit it). CouchDB tooling is read-only for now.
 - Scripts are designed to work both as CLI tools and as importable Node.js modules
 - Output files (JSON backups, reports, query dumps) go in `data/<tool>/` — never write data files next to scripts
 - Custom `.claude/commands/*.md` and `.claude/skills/*.md` files should use `{{REPO_ROOT}}` in executable paths; `setup.sh` replaces it with the actual repo path during installation

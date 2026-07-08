@@ -27,6 +27,16 @@ Copy `.env.template` to `.env` and fill in:
 | `MONGO_URL_PROD` | Prod MongoDB connection string |
 | `MONGO_URL_LOCAL` | Local MongoDB connection string (e.g. `mongodb://localhost:27017`) |
 
+### `couchdb/`
+
+Copy `.env.template` to `.env` and fill in:
+| Variable | Description |
+|----------|-------------|
+| `COUCH_URL_DEV` | Dev CouchDB API base URL (no `/_utils` path) |
+| `COUCH_URL_PROD` | Prod CouchDB API base URL |
+| `COUCH_USER_DEV` / `COUCH_PASSWORD_DEV` | Dev basic-auth credentials |
+| `COUCH_USER_PROD` / `COUCH_PASSWORD_PROD` | Prod basic-auth credentials |
+
 ### `firebase/`
 
 Add service account JSON files to `firebase/`:
@@ -61,6 +71,13 @@ MongoDB utilities for querying and updating data:
 - **portal-user.js** — Resolve a portal user's full permission chain (Users → PermissionUsers → PermissionAssignments → PermissionSets)
 - **sync-to-local.js** — Copy collections from DEV or PROD (`--prod`) to local MongoDB (drop & replace)
 
+## CouchDB (`couchdb/`)
+
+Read-only CouchDB utilities (sync-internal servers):
+
+- **index.js** — List databases; connection module with basic auth and `--prod` / `--region <code>` support
+- **query.js** — Fetch a doc by `_id`, list docs by `_id` prefix (`--prefix role_`), run Mango `_find` selectors, or list docs via `_all_docs`
+
 ## HRM (`hrm/`)
 
 HRM version lookup utilities:
@@ -81,6 +98,7 @@ Grafana connection utilities:
 - **portal-user** — Look up portal users with full permission resolution (Users → PermissionUsers → PermissionAssignments → PermissionSets)
 - **grafana** — Connect to Grafana and query Grafana HTTP APIs
 - **mongo-sync** — Copy MongoDB collections from dev or prod to local with confirmation workflow
+- **couchdb** — Query CouchDB (read-only): list databases or fetch documents
 
 ## Custom skills (`.claude/skills/`)
 

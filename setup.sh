@@ -37,7 +37,7 @@ if ! command -v npm &>/dev/null; then
 fi
 
 echo "Installing npm dependencies..."
-for dir in firebase grafana mongo; do
+for dir in firebase grafana mongo couchdb; do
   if [ -f "$REPO_DIR/$dir/package.json" ]; then
     echo "Running npm install in $dir/..."
     (cd "$REPO_DIR/$dir" && npm install)
@@ -54,6 +54,9 @@ echo "              fill in GRAFANA_URL_DEV/PROD and GRAFANA_TOKEN_DEV/PROD"
 echo ""
 echo "  mongo/    → copy mongo/.env.template → mongo/.env"
 echo "              fill in MONGO_URL_DEV and MONGO_URL_PROD"
+echo ""
+echo "  couchdb/  → copy couchdb/.env.template → couchdb/.env"
+echo "              fill in COUCH_URL_* and COUCH_USER_*/COUCH_PASSWORD_*"
 echo ""
 echo "  firebase/ → add firebaseKey-dev.json and firebaseKey-prod.json"
 echo "              (Firebase service account JSON files)"
