@@ -9,6 +9,7 @@ A collection of small utility tools.
 - `hrm/` — HRM version lookup utilities
 - `grafana/` — Grafana connectivity and API query utilities
 - `couchdb/` — Read-only CouchDB connection and query utilities (sync-internal servers)
+- `emulator/` — Android emulator utilities (clock sync via NTP force-refresh)
 - `data/` — Local-only data files (gitignored). Organised by tool: `data/mongo/`, `data/firebase/`, etc. Scripts that produce output files should write here.
 - `.claude/commands/` — Custom slash commands installed by `setup.sh`
 - `.claude/skills/` — Custom skills installed by `setup.sh`
@@ -23,6 +24,7 @@ A collection of small utility tools.
 - `grafana` — Connect to Grafana and query Grafana HTTP APIs
 - `mongo-sync` — Copy MongoDB collections from dev or prod to local with confirmation workflow
 - `couchdb` — Query CouchDB (read-only): list databases or fetch documents by id, `_id` prefix, Mango selector, or `_all_docs`
+- `emulator-time` — Sync the Android emulator clock to real time via `emulator/fix-time.sh` (fixes stale quickboot-snapshot clock that blocks POS boot; production images refuse `adb root`, so NTP force-refresh is the only in-place fix)
 
 ## Current skills
 

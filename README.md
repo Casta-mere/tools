@@ -90,6 +90,12 @@ Grafana connection utilities:
 
 - **connect.js** — Test Grafana connectivity and query Grafana HTTP APIs
 
+## Emulator (`emulator/`)
+
+Android emulator utilities (requires `adb`, no credentials):
+
+- **fix-time.sh** — Sync the emulator clock to real time via NTP force-refresh. Fixes the stale quickboot-snapshot clock that makes FeedMe POS refuse to boot with "This Device has incorrect time". Works on production images (no root needed), no emulator restart required.
+
 ## Custom commands (`.claude/commands/`)
 
 - **hrm-version** — Look up HRM frontend and backend versions for both dev and prod
@@ -99,6 +105,7 @@ Grafana connection utilities:
 - **grafana** — Connect to Grafana and query Grafana HTTP APIs
 - **mongo-sync** — Copy MongoDB collections from dev or prod to local with confirmation workflow
 - **couchdb** — Query CouchDB (read-only): list databases or fetch documents
+- **emulator-time** — Sync the Android emulator clock to real time (fixes stale quickboot-snapshot clock that blocks POS boot)
 
 ## Custom skills (`.claude/skills/`)
 
