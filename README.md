@@ -82,7 +82,7 @@ Read-only CouchDB utilities (sync-internal servers):
 
 HRM version lookup utilities:
 
-- **hrmVersion.js** — Fetch HRM frontend and backend versions for dev or prod
+- **hrmVersion.js** — Fetch HRM frontend and backend versions for dev or prod, and resolve the git branch each version was published from (via hrm-service publish workflow runs; `--no-branch` to skip)
 
 ## Grafana (`grafana/`)
 
@@ -98,7 +98,7 @@ Android emulator utilities (requires `adb`, no credentials):
 
 ## Custom commands (`.claude/commands/`)
 
-- **hrm-version** — Look up HRM frontend and backend versions for both dev and prod
+- **hrm-version** — Look up HRM frontend and backend versions for both dev and prod, including the source branch each version was published from (marked `(latest)` when that commit is still the branch tip)
 - **mongo** — Query MongoDB databases and collections
 - **mongo-update** — Update MongoDB documents with preview and confirmation; includes permission-aware workflow for portal users
 - **portal-user** — Look up portal users with full permission resolution (Users → PermissionUsers → PermissionAssignments → PermissionSets)
