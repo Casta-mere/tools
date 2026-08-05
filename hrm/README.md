@@ -4,6 +4,7 @@ Fetch HRM-related versions from:
 
 - `feedmepos/portal` package version manifests on branch `ci`
 - `feedmepos/gitops-apps` HR backend manifests on branch `main`
+- `feedmepos/hrm-service` git tags for the Go modules (`permission/lib/v*`, `packages/permission/go/v*`, `actionguard/lib/v*`)
 
 Each version is also resolved back to the git branch it was published from
 (see below). Pass `--no-branch` to skip that and only fetch versions.
@@ -23,8 +24,13 @@ By default the script returns:
 - `hrm-permission`
 - `hrm-actionguard`
 - `hr-backend`
+- `go-permission` (latest `permission/lib/v*` tag)
+- `go-permission-portal-enums` (latest `packages/permission/go/v*` tag)
+- `go-actionguard` (latest `actionguard/lib/v*` tag)
 
 Portal package names may be provided with or without the `@feedmepos/` scope.
+Go module versions come from git tags in `feedmepos/hrm-service` and are the
+same for both environments — `--prod` makes no difference for them.
 
 ## Branch resolution
 
@@ -52,6 +58,11 @@ fails, `branch` is `null` with a `note` or `branchError` explaining why.
 
 Git tags only exist for prod releases (dev publishes skip tagging), so run
 correlation is the only reliable way to resolve dev branches.
+
+For the Go modules the version *is* a git tag, but tags are pushed directly
+(no dispatch run to correlate), so resolution walks a different chain: is the
+tagged commit the tip of a branch (`latest: true`), is it contained in
+`main`/`dev`, or failing that, which PR carried it (that PR's head branch).
 
 ## Requirements
 

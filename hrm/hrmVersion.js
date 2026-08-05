@@ -49,11 +49,22 @@ const PUBLISH_WORKFLOWS = {
   ],
 };
 
+// Go modules in hrm-service, versioned purely by git tags "<prefix>/vX.Y.Z"
+// (no env split, no publish workflow — tags are pushed directly).
+const GO_MODULES = {
+  "go-permission": "permission/lib",
+  "go-permission-portal-enums": "packages/permission/go",
+  "go-actionguard": "actionguard/lib",
+};
+
 const DEFAULT_TARGETS = [
   "mf-hrm-portal",
   "hrm-permission",
   "hrm-actionguard",
   "hr-backend",
+  "go-permission",
+  "go-permission-portal-enums",
+  "go-actionguard",
 ];
 
 const COMMIT_SEARCH_MAX_PAGES = 5;
@@ -250,6 +261,111 @@ function fetchBranchTip(branch) {
   return branchTipCache.get(branch);
 }
 
+function compareGoVersions(a, b) {
+  const parse = (v) => {
+    const [core, ...pre] = v.replace(/^v/, "").split("-");
+    return { nums: core.split(".").map(Number), pre: pre.join("-") };
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+
+  for (let i = 0; i < 3; i++) {
+    const diff = (pa.nums[i] ?? 0) - (pb.nums[i] ?? 0);
+    if (diff) {
+      return diff;
+    }
+  }
+
+  if (!pa.pre && pb.pre) {
+    return 1;
+  }
+  if (pa.pre && !pb.pre) {
+    return -1;
+  }
+  return pa.pre.localeCompare(pb.pre);
+}
+
+async function fetchLatestGoModuleTag(tagPrefix) {
+  const refs = await ghApiJson(
+    `repos/${HRM_SERVICE_REPO.owner}/${HRM_SERVICE_REPO.repo}/git/matching-refs/tags/${tagPrefix}/v`,
+  );
+
+  let best = null;
+  for (const ref of refs) {
+    const version = ref.ref.slice(`refs/tags/${tagPrefix}/`.length);
+    if (!/^v\d+\.\d+\.\d+/.test(version)) {
+      continue;
+    }
+    if (!best || compareGoVersions(version, best.version) > 0) {
+      best = { version, object: ref.object };
+    }
+  }
+
+  if (!best) {
+    return null;
+  }
+
+  // Annotated tags point at a tag object; dereference to the commit.
+  let sha = best.object.sha;
+  if (best.object.type === "tag") {
+    const tagObject = await ghApiJson(
+      `repos/${HRM_SERVICE_REPO.owner}/${HRM_SERVICE_REPO.repo}/git/tags/${sha}`,
+    );
+    sha = tagObject.object?.sha ?? sha;
+  }
+
+  return { version: best.version, sha };
+}
+
+async function isCommitOnBranch(sha, branch) {
+  try {
+    const comparison = await ghApiJson(
+      `repos/${HRM_SERVICE_REPO.owner}/${HRM_SERVICE_REPO.repo}/compare/${branch}...${sha}`,
+    );
+    return comparison.status === "identical" || comparison.status === "behind";
+  } catch {
+    return false;
+  }
+}
+
+// Go module tags have no publish run to correlate, so walk:
+// branch tip match → containment in main/dev → the PR that carried the commit.
+async function resolveGoTagBranch(sha) {
+  const repoPath = `repos/${HRM_SERVICE_REPO.owner}/${HRM_SERVICE_REPO.repo}`;
+
+  const tipOf = await ghApiJson(
+    `${repoPath}/commits/${sha}/branches-where-head`,
+  ).catch(() => []);
+  if (tipOf.length > 0) {
+    const preferred =
+      ["main", "dev"]
+        .map((name) => tipOf.find((branch) => branch.name === name))
+        .find(Boolean) ?? tipOf[0];
+    return { branch: preferred.name, latest: true, branchExists: true };
+  }
+
+  for (const branch of ["main", "dev"]) {
+    if (await isCommitOnBranch(sha, branch)) {
+      return { branch, latest: false, branchExists: true };
+    }
+  }
+
+  const pulls = await ghApiJson(`${repoPath}/commits/${sha}/pulls`).catch(
+    () => [],
+  );
+  const headRef = pulls[0]?.head?.ref;
+  if (headRef) {
+    const tip = await fetchBranchTip(headRef);
+    return {
+      branch: headRef,
+      latest: tip !== null && tip === sha,
+      branchExists: tip !== null,
+    };
+  }
+
+  return { branch: null, note: "tag commit not on main/dev and no associated PR" };
+}
+
 async function resolveVersionBranch({ name, env, version }) {
   if (!version) {
     return null;
@@ -304,46 +420,87 @@ async function getHrmVersions({
 }) {
   const normalizedTargets = targets.length > 0 ? targets : DEFAULT_TARGETS;
   const needsPortalVersions = normalizedTargets.some(
-    (target) => target !== "hr-backend",
+    (target) => target !== "hr-backend" && !GO_MODULES[target],
   );
+  const needsHrBackend = normalizedTargets.includes("hr-backend");
 
   const [portalVersions, hrBackendVersion] = await Promise.all([
     needsPortalVersions ? fetchPortalVersionMap(env) : Promise.resolve(null),
-    fetchHrBackendVersion(env),
+    needsHrBackend ? fetchHrBackendVersion(env) : Promise.resolve(null),
   ]);
 
-  const results = normalizedTargets.map((target) => {
-    if (target === "hr-backend") {
-      return {
-        name: "hr-backend",
-        source: "gitops-apps",
-        version: hrBackendVersion,
-      };
-    }
+  const results = await Promise.all(
+    normalizedTargets.map(async (target) => {
+      if (GO_MODULES[target]) {
+        const tagPrefix = GO_MODULES[target];
+        try {
+          const latestTag = await fetchLatestGoModuleTag(tagPrefix);
+          if (!latestTag) {
+            return { name: target, source: "git-tag", version: null };
+          }
+          return {
+            name: target,
+            source: "git-tag",
+            tag: `${tagPrefix}/${latestTag.version}`,
+            version: latestTag.version,
+            commitSha: latestTag.sha,
+          };
+        } catch (error) {
+          return {
+            name: target,
+            source: "git-tag",
+            version: null,
+            versionError: error.message,
+          };
+        }
+      }
 
-    const packageName = normalizePortalPackageName(target);
-    return {
-      name: packageName,
-      source: "portal",
-      version: portalVersions?.[packageName] ?? null,
-    };
-  });
+      if (target === "hr-backend") {
+        return {
+          name: "hr-backend",
+          source: "gitops-apps",
+          version: hrBackendVersion,
+        };
+      }
+
+      const packageName = normalizePortalPackageName(target);
+      return {
+        name: packageName,
+        source: "portal",
+        version: portalVersions?.[packageName] ?? null,
+      };
+    }),
+  );
 
   if (!resolveBranches) {
-    return results;
+    return results.map(({ commitSha, ...rest }) => rest);
   }
 
   return Promise.all(
     results.map(async (result) => {
+      const { commitSha, ...base } = result;
+
+      if (GO_MODULES[base.name]) {
+        if (!commitSha) {
+          return base;
+        }
+        try {
+          const branchInfo = await resolveGoTagBranch(commitSha);
+          return { ...base, commit: commitSha.slice(0, 8), ...branchInfo };
+        } catch (error) {
+          return { ...base, branch: null, branchError: error.message };
+        }
+      }
+
       try {
         const branchInfo = await resolveVersionBranch({
-          name: result.name,
+          name: base.name,
           env,
-          version: result.version,
+          version: base.version,
         });
-        return branchInfo ? { ...result, ...branchInfo } : result;
+        return branchInfo ? { ...base, ...branchInfo } : base;
       } catch (error) {
-        return { ...result, branch: null, branchError: error.message };
+        return { ...base, branch: null, branchError: error.message };
       }
     }),
   );
@@ -351,7 +508,7 @@ async function getHrmVersions({
 
 function printUsage() {
   console.log(
-    "Usage: node hrmVersion.js [--prod] [--no-branch] [mf-hrm-portal hrm-permission hrm-actionguard hr-backend]",
+    "Usage: node hrmVersion.js [--prod] [--no-branch] [mf-hrm-portal hrm-permission hrm-actionguard hr-backend go-permission go-actionguard]",
   );
   console.log(
     "Example: node hrmVersion.js",
@@ -397,6 +554,8 @@ module.exports = {
   findVersionCommit,
   findPublishRun,
   resolveVersionBranch,
+  fetchLatestGoModuleTag,
+  resolveGoTagBranch,
   getHrmVersions,
   normalizePortalPackageName,
 };
