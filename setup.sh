@@ -2,9 +2,13 @@
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 
+# Install into the active Claude config dir (CLAUDE_CONFIG_DIR if set, else ~/.claude)
+CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+echo "Installing to: $CLAUDE_DIR"
+
 # Copy commands with {{REPO_ROOT}} replaced by the actual repo path
 COMMANDS_SRC="$REPO_DIR/.claude/commands"
-COMMANDS_TARGET="$HOME/.claude/commands"
+COMMANDS_TARGET="$CLAUDE_DIR/commands"
 mkdir -p "$COMMANDS_TARGET"
 
 for file in "$COMMANDS_SRC"/*.md; do
@@ -17,7 +21,7 @@ done
 
 # Copy skills with {{REPO_ROOT}} replaced by the actual repo path
 SKILLS_SRC="$REPO_DIR/.claude/skills"
-SKILLS_TARGET="$HOME/.claude/skills"
+SKILLS_TARGET="$CLAUDE_DIR/skills"
 mkdir -p "$SKILLS_TARGET"
 
 for file in "$SKILLS_SRC"/*.md; do
@@ -53,7 +57,7 @@ echo "  grafana/  → copy grafana/.env.template → grafana/.env"
 echo "              fill in GRAFANA_URL_DEV/PROD and GRAFANA_TOKEN_DEV/PROD"
 echo ""
 echo "  mongo/    → copy mongo/.env.template → mongo/.env"
-echo "              fill in MONGO_URL_DEV and MONGO_URL_PROD"
+echo "              fill in MONGO_URL_DEV, MONGO_URL_PROD, and MONGO_URL_LOCAL"
 echo ""
 echo "  couchdb/  → copy couchdb/.env.template → couchdb/.env"
 echo "              fill in COUCH_URL_* and COUCH_USER_*/COUCH_PASSWORD_*"
@@ -63,4 +67,6 @@ echo "              (Firebase service account JSON files)"
 echo ""
 echo "  hrm/      → ensure GitHub CLI is installed and authenticated:"
 echo "              brew install gh && gh auth login"
+echo ""
+echo "  emulator/ → requires adb (Android platform-tools); no credentials"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
