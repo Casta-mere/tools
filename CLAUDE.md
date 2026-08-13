@@ -10,6 +10,7 @@ A collection of small utility tools.
 - `grafana/` — Grafana connectivity and API query utilities
 - `couchdb/` — Read-only CouchDB connection and query utilities (sync-internal servers)
 - `emulator/` — Android emulator utilities (clock sync via NTP force-refresh)
+- `weekly-summary/` — Weekly work report helper (Claude Code session parser used by the `weekly-summary` skill)
 - `data/` — Local-only data files (gitignored). Organised by tool: `data/mongo/`, `data/firebase/`, etc. Scripts that produce output files should write here.
 - `.claude/commands/` — Custom slash commands installed by `setup.sh`
 - `.claude/skills/` — Custom skills installed by `setup.sh`
@@ -31,6 +32,7 @@ A collection of small utility tools.
 - `firebase` — Firebase user management for lookup, listing, and profile or role updates
 - `mongo-sync` — Copy and dump MongoDB collections from prod/dev to local using sync-to-local.js
 - `dedup-portal-user` — Option A fix for duplicate `companyDB.Users` docs caused by Firebase phone re-linking: back up, migrate PermissionUsers.userId, clear stale phoneNumber
+- `weekly-summary` — Generate a weekly work report in the user's team-report style ("Dear Team" letter with Completed and Plans sections) from GitHub activity and Claude Code sessions; supports `--days N` and optional Copilot session summaries
 
 ## Conventions
 

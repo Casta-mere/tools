@@ -58,6 +58,7 @@ Firebase Admin SDK utilities for user management:
 
 - **phoneNumber.js** — Look up users by phone number or list all users
 - **updateUser.js** — Update user display name, email, or role
+- **findFirstDuplicate.js** — Query Firebase Auth creation times for UIDs in duplicate-phone groups to find when duplicates first appeared
 
 All scripts support `--prod` flag to target the production Firebase project. See [firebase/README.md](firebase/README.md) for detailed usage.
 
@@ -70,6 +71,9 @@ MongoDB utilities for querying and updating data:
 - **update.js** — Preview and apply MongoDB updates safely
 - **portal-user.js** — Resolve a portal user's full permission chain (Users → PermissionUsers → PermissionAssignments → PermissionSets)
 - **sync-to-local.js** — Copy collections from DEV or PROD (`--prod`) to local MongoDB (drop & replace)
+- **backup-user.js** — Back up Users, PermissionUsers, and PermissionAssignments docs for given UIDs to a JSON file
+- **find-duplicates.js** — Find `companyDB.Users` docs sharing a phoneNumber or email
+- **generate-duplicates-report.js** — Turn find-duplicates output (piped via stdin) into an HTML report
 
 ## CouchDB (`couchdb/`)
 
@@ -89,12 +93,22 @@ HRM version lookup utilities:
 Grafana connection utilities:
 
 - **connect.js** — Test Grafana connectivity and query Grafana HTTP APIs
+- **fetchLogs.js** — Export service logs from a Loki datasource to `.log` or JSONL files (writes to `data/grafana/` by default)
+- **listResources.js** — List datasources, folders, and dashboards
+
+See [grafana/README.md](grafana/README.md) for detailed usage.
 
 ## Emulator (`emulator/`)
 
 Android emulator utilities (requires `adb`, no credentials):
 
 - **fix-time.sh** — Sync the emulator clock to real time via NTP force-refresh. Fixes the stale quickboot-snapshot clock that makes FeedMe POS refuse to boot with "This Device has incorrect time". Works on production images (no root needed), no emulator restart required.
+
+## Weekly summary (`weekly-summary/`)
+
+Helper for the `weekly-summary` skill (requires `gh`, no credentials):
+
+- **claude-sessions.js** — Parse local Claude Code session history from the past N days (`--days N`) into per-project summaries
 
 ## Custom commands (`.claude/commands/`)
 
@@ -112,6 +126,7 @@ Android emulator utilities (requires `adb`, no credentials):
 - **firebase** — Firebase user management helpers for user lookup and updates
 - **mongo-sync** — Copy and dump MongoDB collections from prod/dev to local
 - **dedup-portal-user** — Option A fix for duplicate `companyDB.Users` docs caused by Firebase phone re-linking (back up → migrate PermissionUsers → clear stale phoneNumber → verify)
+- **weekly-summary** — Generate a weekly work report in "Dear Team" letter format from GitHub activity and Claude Code sessions (`--days N` to change the lookback window)
 
 ## Repository conventions
 
