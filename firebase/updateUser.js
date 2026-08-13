@@ -2,7 +2,7 @@ const admin = require("firebase-admin");
 
 // Parse --prod flag before initializing
 const isProd = process.argv.includes("--prod");
-const keyFile = isProd ? "../firebaseKey.prod.json" : "../firebaseKey.json";
+const keyFile = isProd ? "./firebaseKey-prod.json" : "./firebaseKey-dev.json";
 const serviceAccount = require(keyFile);
 
 admin.initializeApp({
