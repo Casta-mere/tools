@@ -4,14 +4,16 @@ Utilities for checking Grafana connectivity, exporting logs, and listing Grafana
 
 ## Setup
 
-Create `grafana/.env` (gitignored by `**/.env`) with values:
+Copy `.env.template` to `.env` (gitignored by `**/.env`) and fill in:
 
 ```env
-GRAFANA_URL=https://grafana.feedme.farm
-GRAFANA_TOKEN=<token>
+GRAFANA_URL_DEV=<dev Grafana base URL>
+GRAFANA_URL_PROD=<prod Grafana base URL>
+GRAFANA_TOKEN_DEV=<dev API token>
+GRAFANA_TOKEN_PROD=<prod API token>
 ```
 
-You can also provide URL and token directly with CLI flags.
+Scripts use the `_DEV` values by default and the `_PROD` values with `--prod`. Plain `GRAFANA_URL` / `GRAFANA_TOKEN`, if set, take precedence over both. You can also provide URL and token directly with CLI flags.
 
 ## Usage
 
@@ -63,7 +65,7 @@ node listResources.js --json
 - `--query <text>`: Extra query text appended to datasource query
 - `--format <log|jsonl>`: Output format (default: `log`)
 - `--repr`: Use escaped representation for message text in `.log` output
-- `--output <path>`: Output file path
+- `--output <path>`: Output file path (default: `data/grafana/service-logs-<service>-<from>_to_<to>.<ext>`)
 
 ## `listResources.js` options
 

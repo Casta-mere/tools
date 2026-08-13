@@ -175,7 +175,9 @@ function defaultOutputPath({ format, service, from, to }) {
     const ext = format === "jsonl" ? "jsonl" : "log";
     return path.join(
         __dirname,
-        "output",
+        "..",
+        "data",
+        "grafana",
         `service-logs-${service}-${safe(from)}_to_${safe(to)}.${ext}`
     );
 }
