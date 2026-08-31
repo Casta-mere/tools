@@ -16,7 +16,7 @@ Run commands from `{{REPO_ROOT}}/hrm`.
 ### Command
 
 ```bash
-node {{REPO_ROOT}}/hrm/hrmVersion.js [--no-branch] [mf-hrm-portal hrm-permission hrm-actionguard hr-backend go-permission go-permission-portal-enums go-actionguard]
+node {{REPO_ROOT}}/hrm/hrmVersion.js [--no-branch] [mf-hrm-portal hrm-permission hrm-actionguard hr-backend go-permission go-actionguard]
 node {{REPO_ROOT}}/hrm/hrmVersion.js --prod [--no-branch] [mf-hrm-portal hrm-permission hrm-actionguard hr-backend]
 ```
 
@@ -37,11 +37,13 @@ node {{REPO_ROOT}}/hrm/hrmVersion.js --prod [--no-branch] [mf-hrm-portal hrm-per
 
 ### Notes
 
-- Supported targets: `mf-hrm-portal`, `hrm-permission`, `hrm-actionguard`, `hr-backend`, `go-permission`, `go-permission-portal-enums`, `go-actionguard`
+- Supported targets: `mf-hrm-portal`, `hrm-permission`, `hrm-actionguard`, `hr-backend`, `go-permission`, `go-actionguard`
+- An unknown target name is rejected with the supported list; the retired name `go-permission-portal-enums` is still accepted as an alias for `go-permission`
 - Portal package names may also be passed with the `@feedmepos/` scope.
 - Data sources:
   - `feedmepos/portal` branch `ci`
   - `feedmepos/gitops-apps` branch `main`
-  - `feedmepos/hrm-service` git tags (`permission/lib/v*` for go-permission, `packages/permission/go/v*` for go-permission-portal-enums, `actionguard/lib/v*` for go-actionguard)
+  - `feedmepos/hrm-service` git tags (`packages/permission/go/v*` for go-permission, `actionguard/lib/v*` for go-actionguard)
 - Branch resolution for portal/gitops targets correlates the version-bump commit in the manifest repo with the publishing GitHub Actions run in `feedmepos/hrm-service`; the run's `head_branch`/`head_sha` identify the source branch and commit. `latest` means that commit is still the branch tip.
 - Branch resolution for Go module tags checks (in order): is the tagged commit a branch tip, is it contained in `main`/`dev`, or which PR carried it.
+- There are two Go modules, not three: `hrm-service#155` (merged 2026-08-31) folded `permission/lib`'s evaluator into `packages/permission/go` as its `casl` subpackage and released it as `v0.1.0` (`portal`/`pos`/`casl`). `permission/lib` is frozen at `v0.0.2` and gets no new tags, so it is no longer reported; the surviving module owns the `go-permission` name.

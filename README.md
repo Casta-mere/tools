@@ -86,7 +86,7 @@ Read-only CouchDB utilities (sync-internal servers):
 
 HRM version lookup utilities:
 
-- **hrmVersion.js** — Fetch HRM frontend and backend versions for dev or prod, plus the Go module versions (`go-permission`, `go-permission-portal-enums`, `go-actionguard`) from hrm-service git tags, and resolve the git branch each version was published from (via hrm-service publish workflow runs; `--no-branch` to skip)
+- **hrmVersion.js** — Fetch HRM frontend and backend versions for dev or prod, plus the Go module versions (`go-permission`, `go-actionguard`) from hrm-service git tags, and resolve the git branch each version was published from (via hrm-service publish workflow runs; `--no-branch` to skip)
 
 ## Grafana (`grafana/`)
 

@@ -18,7 +18,7 @@ A collection of small utility tools.
 
 ## Current commands
 
-- `hrm-version` — Look up HRM frontend and backend versions from portal and gitops for both dev and prod, plus Go module versions (`go-permission`, `go-permission-portal-enums`, `go-actionguard`) from hrm-service git tags, with the source branch each version was published from (resolved via hrm-service publish workflow runs or tag/branch containment; `--no-branch` to skip)
+- `hrm-version` — Look up HRM frontend and backend versions from portal and gitops for both dev and prod, plus Go module versions (`go-permission`, `go-actionguard`) from hrm-service git tags, with the source branch each version was published from (resolved via hrm-service publish workflow runs or tag/branch containment; `--no-branch` to skip)
 - `mongo` — Query MongoDB databases and collections
 - `mongo-update` — Update MongoDB documents with mandatory preview and confirmation; includes permission-aware workflow for portal users
 - `portal-user` — Look up portal users with full permission resolution (Users → PermissionUsers → PermissionAssignments → PermissionSets)

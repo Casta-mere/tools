@@ -4,7 +4,7 @@ Fetch HRM-related versions from:
 
 - `feedmepos/portal` package version manifests on branch `ci`
 - `feedmepos/gitops-apps` HR backend manifests on branch `main`
-- `feedmepos/hrm-service` git tags for the Go modules (`permission/lib/v*`, `packages/permission/go/v*`, `actionguard/lib/v*`)
+- `feedmepos/hrm-service` git tags for the Go modules (`packages/permission/go/v*`, `actionguard/lib/v*`)
 
 Each version is also resolved back to the git branch it was published from
 (see below). Pass `--no-branch` to skip that and only fetch versions.
@@ -24,13 +24,29 @@ By default the script returns:
 - `hrm-permission`
 - `hrm-actionguard`
 - `hr-backend`
-- `go-permission` (latest `permission/lib/v*` tag)
-- `go-permission-portal-enums` (latest `packages/permission/go/v*` tag)
+- `go-permission` (latest `packages/permission/go/v*` tag)
 - `go-actionguard` (latest `actionguard/lib/v*` tag)
 
 Portal package names may be provided with or without the `@feedmepos/` scope.
 Go module versions come from git tags in `feedmepos/hrm-service` and are the
 same for both environments — `--prod` makes no difference for them.
+
+Unknown target names are rejected up front with the supported list, rather
+than being looked up as a portal package and reported as a null version. The
+retired name `go-permission-portal-enums` still resolves to `go-permission`.
+
+### Why two Go modules, not three
+
+`hrm-service#155` (merged 2026-08-31) restructured the Go permission code:
+`permission/lib`'s evaluator (`Ability`, `CheckAccess`, `PermissionAccessReq`,
+`conditionbuilder`) moved into `packages/permission/go` as its `casl`
+subpackage, and that module was released as `v0.1.0` — a deliberate breaking
+clean break into `portal/` + `pos/` + `casl/` with no compatibility aliases.
+
+`permission/lib` is now deprecated and frozen at `permission/lib/v0.0.2`; the
+repo's own tagging instructions state it gets no new tags, so tracking it here
+would report a version that can never change. The surviving module is no
+longer "portal enums" only, so it takes over the plain `go-permission` name.
 
 ## Branch resolution
 

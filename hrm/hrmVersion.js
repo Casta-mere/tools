@@ -52,20 +52,31 @@ const PUBLISH_WORKFLOWS = {
 // Go modules in hrm-service, versioned purely by git tags "<prefix>/vX.Y.Z"
 // (no env split, no publish workflow — tags are pushed directly).
 const GO_MODULES = {
-  "go-permission": "permission/lib",
-  "go-permission-portal-enums": "packages/permission/go",
+  "go-permission": "packages/permission/go",
   "go-actionguard": "actionguard/lib",
 };
 
-const DEFAULT_TARGETS = [
-  "mf-hrm-portal",
-  "hrm-permission",
-  "hrm-actionguard",
+// Retired target names kept working so old invocations don't silently resolve
+// to a null portal package. hrm-service#155 (v0.1.0) folded permission/lib's
+// evaluator into packages/permission/go as its casl subpackage and froze
+// permission/lib at v0.0.2, so the surviving module is no longer "portal
+// enums" only (it is portal/ + pos/ + casl/) and simply owns the
+// "go-permission" name now.
+const TARGET_ALIASES = {
+  "go-permission-portal-enums": "go-permission",
+};
+
+// Packages published to feedmepos/portal's version manifests.
+const PORTAL_TARGETS = ["mf-hrm-portal", "hrm-permission", "hrm-actionguard"];
+
+// In display order; also the default set when no targets are requested.
+const SUPPORTED_TARGETS = [
+  ...PORTAL_TARGETS,
   "hr-backend",
-  "go-permission",
-  "go-permission-portal-enums",
-  "go-actionguard",
+  ...Object.keys(GO_MODULES),
 ];
+
+const DEFAULT_TARGETS = SUPPORTED_TARGETS;
 
 const COMMIT_SEARCH_MAX_PAGES = 5;
 const RUN_SEARCH_MAX_PAGES = 3;
@@ -75,6 +86,23 @@ const RUN_MATCH_TOLERANCE_MS = 2 * 60 * 1000;
 // Runs are listed newest-first; once runs start this much earlier than the
 // commit, none of the remaining (even older) runs can contain it.
 const RUN_SEARCH_CUTOFF_MS = 6 * 60 * 60 * 1000;
+
+// Map a requested target onto its canonical name, tolerating the "@feedmepos/"
+// scope and retired aliases, and reject anything unknown up front — an
+// unrecognised name would otherwise be looked up as a portal package and
+// reported as a null version rather than as a mistake.
+function resolveTarget(target) {
+  const bare = String(target).replace(/^@feedmepos\//, "");
+  const canonical = TARGET_ALIASES[bare] ?? bare;
+
+  if (!SUPPORTED_TARGETS.includes(canonical)) {
+    throw new Error(
+      `Unknown target "${target}". Supported targets: ${SUPPORTED_TARGETS.join(", ")}`,
+    );
+  }
+
+  return canonical;
+}
 
 function normalizePortalPackageName(name) {
   if (!name) {
@@ -418,7 +446,10 @@ async function getHrmVersions({
   targets = DEFAULT_TARGETS,
   resolveBranches = true,
 }) {
-  const normalizedTargets = targets.length > 0 ? targets : DEFAULT_TARGETS;
+  const requestedTargets = targets.length > 0 ? targets : DEFAULT_TARGETS;
+  // Dedupe after aliasing so passing both an alias and its canonical name
+  // yields one row instead of two identical ones.
+  const normalizedTargets = [...new Set(requestedTargets.map(resolveTarget))];
   const needsPortalVersions = normalizedTargets.some(
     (target) => target !== "hr-backend" && !GO_MODULES[target],
   );
@@ -508,7 +539,7 @@ async function getHrmVersions({
 
 function printUsage() {
   console.log(
-    "Usage: node hrmVersion.js [--prod] [--no-branch] [mf-hrm-portal hrm-permission hrm-actionguard hr-backend go-permission go-actionguard]",
+    `Usage: node hrmVersion.js [--prod] [--no-branch] [${SUPPORTED_TARGETS.join(" ")}]`,
   );
   console.log(
     "Example: node hrmVersion.js",
@@ -548,6 +579,9 @@ if (require.main === module) {
 
 module.exports = {
   DEFAULT_TARGETS,
+  SUPPORTED_TARGETS,
+  GO_MODULES,
+  resolveTarget,
   fetchGitHubFile,
   fetchPortalVersionMap,
   fetchHrBackendVersion,
