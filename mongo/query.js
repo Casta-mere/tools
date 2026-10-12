@@ -8,9 +8,11 @@
  *   node query.js --db myapp --collection users
  *   node query.js --db myapp --collection users --filter '{"role":"admin"}' --limit 5
  *   node query.js --prod --db myapp --collection orders --limit 10
+ *   node query.js --db myapp --collection users --filter '{"_id":{"$oid":"6985af9f34f614001cfbd702"}}'
  *   node query.js --local --db myapp --collection users
  */
 
+const { EJSON } = require("mongodb").BSON;
 const { getDb, disconnect } = require("./index");
 
 function getArg(args, flag) {
@@ -31,7 +33,8 @@ async function runQuery({ db: dbName, collection: colName, filter, limit }) {
   const db = await getDb(dbName);
   const col = db.collection(colName);
 
-  const parsedFilter = filter ? JSON.parse(filter) : {};
+  // EJSON accepts plain JSON plus extended types like {"$oid": "..."} and {"$date": "..."}
+  const parsedFilter = filter ? EJSON.parse(filter) : {};
   const parsedLimit = limit ? parseInt(limit, 10) : 20;
 
   const docs = await col.find(parsedFilter).limit(parsedLimit).toArray();
