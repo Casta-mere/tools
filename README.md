@@ -52,6 +52,10 @@ Requires GitHub CLI installed and authenticated:
 brew install gh && gh auth login
 ```
 
+### `k8s/`
+
+Requires `kubectl` with the Twingate EKS contexts (`twingate-dev-eks-api-server`, `twingate-prod-eks-api-server`), Twingate connected, and `jq`. No credentials stored in the repo.
+
 ## Firebase (`firebase/`)
 
 Firebase Admin SDK utilities for user management:
@@ -104,6 +108,12 @@ Android emulator utilities (requires `adb`, no credentials):
 
 - **fix-time.sh** — Sync the emulator clock to real time via NTP force-refresh. Fixes the stale quickboot-snapshot clock that makes FeedMe POS refuse to boot with "This Device has incorrect time". Works on production images (no root needed), no emulator restart required.
 
+## Kubernetes (`k8s/`)
+
+Helpers for the FeedMe EKS clusters (requires `kubectl` + Twingate, `jq`):
+
+- **refresh-secret.sh** — Force External Secrets Operator to re-pull an ExternalSecret from AWS Secrets Manager now, by bumping its one-shot `force-sync` annotation. Shows the Secret keys before/after and which Deployments pick the change up automatically (reloader) or need a rollout restart. `--prod`, `--region <cc>`, `--name <es>`, `--check` (read-only). See [k8s/README.md](k8s/README.md).
+
 ## Weekly summary (`weekly-summary/`)
 
 Helper for the `weekly-summary` skill (requires `gh`, no credentials):
@@ -120,6 +130,7 @@ Helper for the `weekly-summary` skill (requires `gh`, no credentials):
 - **mongo-sync** — Copy MongoDB collections from dev or prod to local with confirmation workflow
 - **couchdb** — Query CouchDB (read-only): list databases or fetch documents
 - **emulator-time** — Sync the Android emulator clock to real time (fixes stale quickboot-snapshot clock that blocks POS boot)
+- **secret-refresh** — Force External Secrets Operator to re-pull a Secret from AWS Secrets Manager now (ArgoCD sync alone never does this); dev by default, prod with confirmation
 
 ## Custom skills (`.claude/skills/`)
 

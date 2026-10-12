@@ -10,6 +10,7 @@ A collection of small utility tools.
 - `grafana/` — Grafana connectivity and API query utilities
 - `couchdb/` — Read-only CouchDB connection and query utilities (sync-internal servers)
 - `emulator/` — Android emulator utilities (clock sync via NTP force-refresh)
+- `k8s/` — Kubernetes helpers for the FeedMe EKS clusters (force an External Secrets Operator re-pull from AWS Secrets Manager)
 - `weekly-summary/` — Weekly work report helper (Claude Code session parser used by the `weekly-summary` skill)
 - `data/` — Local-only data files (gitignored). Organised by tool: `data/mongo/`, `data/firebase/`, etc. Scripts that produce output files should write here.
 - `.claude/commands/` — Custom slash commands installed by `setup.sh`
@@ -26,6 +27,7 @@ A collection of small utility tools.
 - `mongo-sync` — Copy MongoDB collections from dev or prod to local with confirmation workflow
 - `couchdb` — Query CouchDB (read-only): list databases or fetch documents by id, `_id` prefix, Mango selector, or `_all_docs`
 - `emulator-time` — Sync the Android emulator clock to real time via `emulator/fix-time.sh` (fixes stale quickboot-snapshot clock that blocks POS boot; production images refuse `adb root`, so NTP force-refresh is the only in-place fix)
+- `secret-refresh` — Force External Secrets Operator to re-pull an ExternalSecret from AWS Secrets Manager now via `k8s/refresh-secret.sh` (bumps the one-shot `force-sync` annotation; ArgoCD sync never triggers ESO because git is unchanged; dev + `apps-my` + `hr-backend` by default, `--prod` requires confirmation)
 
 ## Current skills
 
@@ -40,6 +42,7 @@ A collection of small utility tools.
 - Firebase service account keys (`firebaseKey*`) are gitignored — never commit them
 - Mongo scripts support `--prod` / `--local` flags to switch between dev/prod/local MongoDB URLs
 - Mongo connection URLs are stored in `mongo/.env` as `MONGO_URL_DEV`, `MONGO_URL_LOCAL`, and `MONGO_URL_PROD` (gitignored — never commit it)
+- k8s scripts support `--prod` (dev is default) and `--region <code>` (namespace `apps-<code>`, default `my`) or `--namespace <ns>`; they use the Twingate kubectl contexts (`twingate-dev-eks-api-server` / `twingate-prod-eks-api-server`), so Twingate must be connected
 - CouchDB scripts support `--prod` (dev is default) and `--region <code>` (e.g. `bn` for Brunei; default is Malaysia, no country code). Credentials live in `couchdb/.env` as `COUCH_URL_*`, `COUCH_USER_*`, `COUCH_PASSWORD_*` (gitignored — never commit it). CouchDB tooling is read-only for now.
 - Scripts are designed to work both as CLI tools and as importable Node.js modules
 - Output files (JSON backups, reports, query dumps) go in `data/<tool>/` — never write data files next to scripts
