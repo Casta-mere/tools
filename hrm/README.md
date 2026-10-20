@@ -3,7 +3,7 @@
 Fetch HRM-related versions from:
 
 - `feedmepos/portal` package version manifests on branch `ci`
-- `feedmepos/gitops-apps` HR backend manifests on branch `main`
+- `feedmepos/gitops-apps` service manifests on branch `main` (`clusters/<dev|production>/MY/<service>.yaml` image tag) for `hr-backend`, `audit-service` and `fm-hrm`
 - `feedmepos/hrm-service` git tags for the Go modules (`packages/permission/go/v*`, `actionguard/lib/v*`)
 
 Each version is also resolved back to the git branch it was published from
@@ -16,6 +16,7 @@ node hrmVersion.js
 node hrmVersion.js --prod
 node hrmVersion.js --no-branch
 node hrmVersion.js mf-hrm-portal hrm-permission hrm-actionguard hr-backend
+node hrmVersion.js --prod audit-service fm-hrm
 ```
 
 By default the script returns:
@@ -24,6 +25,8 @@ By default the script returns:
 - `hrm-permission`
 - `hrm-actionguard`
 - `hr-backend`
+- `audit-service`
+- `fm-hrm`
 - `go-permission` (latest `packages/permission/go/v*` tag)
 - `go-actionguard` (latest `actionguard/lib/v*` tag)
 
@@ -32,8 +35,34 @@ Go module versions come from git tags in `feedmepos/hrm-service` and are the
 same for both environments — `--prod` makes no difference for them.
 
 Unknown target names are rejected up front with the supported list, rather
-than being looked up as a portal package and reported as a null version. The
-retired name `go-permission-portal-enums` still resolves to `go-permission`.
+than being looked up as a portal package and reported as a null version. Two
+aliases are accepted: the retired name `go-permission-portal-enums` resolves
+to `go-permission`, and `hrm-mcp` resolves to `fm-hrm`.
+
+### Gitops-backed services
+
+`hr-backend`, `audit-service` and `fm-hrm` are backend services built from
+`feedmepos/hrm-service` and rolled out by ArgoCD. Their running version is
+the `image.tag` in `clusters/<dev|production>/MY/<service>.yaml` in
+`feedmepos/gitops-apps`, which the deploy workflow bumps with a commit
+`<service>: <env>: <tag>`. All three go through the shared
+`feedmepos/actions` deploy workflow, so one lookup path serves them all.
+
+| Target          | hrm-service app      | ECR image       | Deploy workflow(s)                                   |
+| --------------- | -------------------- | --------------- | ---------------------------------------------------- |
+| `hr-backend`    | `apps/hrm-backend`   | `hr-backend`    | `deploy-hr-backend.yml`                              |
+| `audit-service` | `apps/audit-service` | `audit-service` | `deploy-audit-service.yml`                           |
+| `fm-hrm`        | `apps/hrm-mcp`       | `hrm-mcp`       | `deploy-hrm-mcp.yml`, `deploy-hrm-mcp-dev.yml`       |
+
+`fm-hrm` is the HRM MCP server for Remy. Its app directory and ECR image are
+both named `hrm-mcp`, but the k8s service and gitops manifest are `fm-hrm`,
+so that is the target name here (`hrm-mcp` is accepted as an alias).
+
+When a service has no manifest for the requested environment (as of
+2026-10-20 `audit-service` exists in dev only), the result is
+`version: null` with a `note` saying so instead of an error, so the rest of
+the lookup still completes. Once the production manifest lands in
+gitops-apps the prod version resolves with no change here.
 
 ### Why two Go modules, not three
 
@@ -56,13 +85,17 @@ run records the branch it was dispatched from. The script reconstructs it:
 
 1. Find the version-bump commit in the manifest repo — the publish run
    commits `chore: update <pkg> to version <ver> in <env>` to
-   `feedmepos/portal@ci`, or `hr-backend: <env>: <ver>` to
+   `feedmepos/portal@ci`, or `<service>: <env>: <ver>` (e.g.
+   `hr-backend: dev: 2.3.1-dev.2`, `fm-hrm: production: 0.1.0`) to
    `feedmepos/gitops-apps@main`.
 2. That commit is made *by* the workflow run, so it falls inside the run's
    `[created_at, updated_at]` window — match it against successful runs of
    the target's publish workflow (`publish-hrm-portal-trusted.yml`,
    `publish-hrm-permission-trusted.yml`, `publish-hrm-actionguard-trusted.yml`,
-   `deploy-hr-backend.yml`, with dormant legacy workflows as fallback).
+   `deploy-hr-backend.yml`, `deploy-audit-service.yml`, `deploy-hrm-mcp.yml`
+   and `deploy-hrm-mcp-dev.yml`, with dormant legacy workflows as fallback).
+   `deploy-hrm-mcp-reusable.yml` is `workflow_call` only — its runs are
+   attributed to the caller — so it is not searched.
 3. The matched run's `head_branch`/`head_sha` are the source branch and
    commit. Comparing `head_sha` with the branch's current tip yields
    `latest: true` when nothing has been pushed since; a missing branch
@@ -86,3 +119,14 @@ tagged commit the tip of a branch (`latest: true`), is it contained in
   - `feedmepos/portal`
   - `feedmepos/gitops-apps`
   - `feedmepos/hrm-service` (branch resolution: commits, workflow runs, refs)
+
+## Tests
+
+Pure-logic tests (target resolution, manifest paths, tag parsing, missing
+manifest handling) use Node's built-in runner and need no network:
+
+```bash
+node --test hrm/hrmVersion.test.js
+```
+
+The live GitHub lookups are exercised by running the CLI itself.

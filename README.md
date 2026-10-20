@@ -90,7 +90,7 @@ Read-only CouchDB utilities (sync-internal servers):
 
 HRM version lookup utilities:
 
-- **hrmVersion.js** — Fetch HRM frontend and backend versions for dev or prod, plus the Go module versions (`go-permission`, `go-actionguard`) from hrm-service git tags, and resolve the git branch each version was published from (via hrm-service publish workflow runs; `--no-branch` to skip)
+- **hrmVersion.js** — Fetch HRM frontend versions (portal manifests), backend service image tags from gitops-apps (`hr-backend`, `audit-service`, `fm-hrm`) for dev or prod, plus the Go module versions (`go-permission`, `go-actionguard`) from hrm-service git tags, and resolve the git branch each version was published from (via hrm-service publish/deploy workflow runs; `--no-branch` to skip). A service with no manifest in an environment reports `version: null` with a note instead of failing.
 
 ## Grafana (`grafana/`)
 
@@ -122,7 +122,7 @@ Helper for the `weekly-summary` skill (requires `gh`, no credentials):
 
 ## Custom commands (`.claude/commands/`)
 
-- **hrm-version** — Look up HRM frontend, backend, and Go module versions for both dev and prod, including the source branch each version was published from (marked `(latest)` when that commit is still the branch tip)
+- **hrm-version** — Look up HRM frontend (`mf-hrm-portal`, `hrm-permission`, `hrm-actionguard`), backend (`hr-backend`, `audit-service`, `fm-hrm`), and Go module versions for both dev and prod, including the source branch each version was published from (marked `(latest)` when that commit is still the branch tip)
 - **mongo** — Query MongoDB databases and collections
 - **mongo-update** — Update MongoDB documents with preview and confirmation; includes permission-aware workflow for portal users
 - **portal-user** — Look up portal users with full permission resolution (Users → PermissionUsers → PermissionAssignments → PermissionSets)

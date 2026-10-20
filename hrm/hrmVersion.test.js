@@ -1,0 +1,78 @@
+// Run with: node --test hrm/
+// Pure-logic tests only; the live GitHub lookups are exercised by running the
+// CLI itself (node hrmVersion.js) against gh.
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+
+const {
+  SUPPORTED_TARGETS,
+  GITOPS_SERVICES,
+  resolveTarget,
+  gitopsManifestPath,
+  parseImageTag,
+  fetchGitopsImageTag,
+} = require("./hrmVersion");
+
+test("audit-service and fm-hrm are supported targets", () => {
+  assert.equal(resolveTarget("audit-service"), "audit-service");
+  assert.equal(resolveTarget("fm-hrm"), "fm-hrm");
+});
+
+test("hrm-mcp (app dir / ECR name) is an alias for fm-hrm", () => {
+  assert.equal(resolveTarget("hrm-mcp"), "fm-hrm");
+});
+
+test("gitops services sit between hr-backend and the Go modules in display order", () => {
+  assert.deepEqual(GITOPS_SERVICES, ["hr-backend", "audit-service", "fm-hrm"]);
+  const hrBackendIdx = SUPPORTED_TARGETS.indexOf("hr-backend");
+  const auditIdx = SUPPORTED_TARGETS.indexOf("audit-service");
+  const fmHrmIdx = SUPPORTED_TARGETS.indexOf("fm-hrm");
+  const goIdx = SUPPORTED_TARGETS.indexOf("go-permission");
+  assert.ok(hrBackendIdx < auditIdx && auditIdx < fmHrmIdx && fmHrmIdx < goIdx);
+});
+
+test("gitops manifest path maps prod to the production cluster folder", () => {
+  assert.equal(
+    gitopsManifestPath("audit-service", "dev"),
+    "clusters/dev/MY/audit-service.yaml",
+  );
+  assert.equal(
+    gitopsManifestPath("fm-hrm", "prod"),
+    "clusters/production/MY/fm-hrm.yaml",
+  );
+  assert.equal(
+    gitopsManifestPath("hr-backend", "prod"),
+    "clusters/production/MY/hr-backend.yaml",
+  );
+});
+
+test("gitops manifest path rejects an unknown env", () => {
+  assert.throws(() => gitopsManifestPath("fm-hrm", "staging"), /Unsupported environment/);
+});
+
+test("image tag is read from the manifest with or without quotes", () => {
+  const quoted = 'image:\n  repository: x/hrm-mcp\n  pullPolicy: Always\n  tag: "0.1.0-dev"\n';
+  const bare = "image:\n  repository: x/audit-service\n  tag: 0.1.0-dev.5\n";
+  assert.equal(parseImageTag(quoted, "p"), "0.1.0-dev");
+  assert.equal(parseImageTag(bare, "p"), "0.1.0-dev.5");
+});
+
+test("image tag parse fails loudly when the manifest has no tag line", () => {
+  assert.throws(() => parseImageTag("image:\n  repository: x\n", "clusters/dev/MY/x.yaml"), /clusters\/dev\/MY\/x.yaml/);
+});
+
+test("a missing gitops manifest (service not deployed to that env) yields null, not an error", async () => {
+  const notFound = Object.assign(new Error("gh: Not Found (HTTP 404)"), { status: 404 });
+  const fetchFile = async () => {
+    throw notFound;
+  };
+  const tag = await fetchGitopsImageTag("audit-service", "prod", fetchFile);
+  assert.equal(tag, null);
+});
+
+test("other gitops fetch failures still propagate", async () => {
+  const fetchFile = async () => {
+    throw Object.assign(new Error("gh: boom (HTTP 500)"), { status: undefined });
+  };
+  await assert.rejects(fetchGitopsImageTag("fm-hrm", "dev", fetchFile), /boom/);
+});

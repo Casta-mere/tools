@@ -17,11 +17,34 @@ const GITOPS_REPO = {
   owner: "feedmepos",
   repo: "gitops-apps",
   ref: "main",
-  envPaths: {
-    dev: "clusters/dev/MY/hr-backend.yaml",
-    prod: "clusters/production/MY/hr-backend.yaml",
-  },
+  // This tool says "prod"; the gitops-apps cluster folder is "production".
+  clusterFolders: { dev: "dev", prod: "production" },
+  country: "MY",
 };
+
+// Backend services deployed from hrm-service whose running version is the
+// image tag in their gitops-apps manifest (clusters/<env>/MY/<service>.yaml).
+// The deploy run bumps that tag and commits "<service>: <env>: <tag>". All of
+// them go through the shared feedmepos/actions deploy workflow, so they share
+// one lookup path. In display order.
+//
+// - hr-backend     apps/hrm-backend (NestJS)
+// - audit-service  apps/audit-service (Go), dev only until a production
+//                  manifest lands in gitops-apps
+// - fm-hrm         apps/hrm-mcp (NestJS) — the HRM MCP server for Remy. Its
+//                  ECR image is "hrm-mcp" but the k8s/gitops service name is
+//                  "fm-hrm", which is the name this tool uses.
+const GITOPS_SERVICES = ["hr-backend", "audit-service", "fm-hrm"];
+
+function gitopsManifestPath(service, env) {
+  const folder = GITOPS_REPO.clusterFolders[env];
+
+  if (!folder) {
+    throw new Error(`Unsupported environment: ${env}`);
+  }
+
+  return `clusters/${folder}/${GITOPS_REPO.country}/${service}.yaml`;
+}
 
 const HRM_SERVICE_REPO = {
   owner: "feedmepos",
@@ -47,6 +70,10 @@ const PUBLISH_WORKFLOWS = {
     "deploy-hr-backend-dev.yml",
     "deploy-hr-backend-prod.yml",
   ],
+  "audit-service": ["deploy-audit-service.yml"],
+  // deploy-hrm-mcp-reusable.yml is workflow_call only; its runs are attributed
+  // to these callers, so it is not listed.
+  "fm-hrm": ["deploy-hrm-mcp.yml", "deploy-hrm-mcp-dev.yml"],
 };
 
 // Go modules in hrm-service, versioned purely by git tags "<prefix>/vX.Y.Z"
@@ -64,6 +91,8 @@ const GO_MODULES = {
 // "go-permission" name now.
 const TARGET_ALIASES = {
   "go-permission-portal-enums": "go-permission",
+  // fm-hrm's app directory and ECR repository are both named hrm-mcp.
+  "hrm-mcp": "fm-hrm",
 };
 
 // Packages published to feedmepos/portal's version manifests.
@@ -72,7 +101,7 @@ const PORTAL_TARGETS = ["mf-hrm-portal", "hrm-permission", "hrm-actionguard"];
 // In display order; also the default set when no targets are requested.
 const SUPPORTED_TARGETS = [
   ...PORTAL_TARGETS,
-  "hr-backend",
+  ...GITOPS_SERVICES,
   ...Object.keys(GO_MODULES),
 ];
 
@@ -138,9 +167,11 @@ async function fetchGitHubFile({ owner, repo, ref, path }) {
     return Buffer.from(stdout.replace(/\s+/g, ""), "base64").toString("utf8");
   } catch (error) {
     const stderr = error.stderr ? ` ${error.stderr.trim()}` : "";
-    throw new Error(
+    const wrapped = new Error(
       `Failed to fetch ${owner}/${repo}:${path} via gh api.${stderr}`,
     );
+    wrapped.status = /HTTP 404/.test(stderr) ? 404 : undefined;
+    throw wrapped;
   }
 }
 
@@ -159,18 +190,7 @@ async function fetchPortalVersionMap(env = "dev") {
   return JSON.parse(content);
 }
 
-async function fetchHrBackendVersion(env = "dev") {
-  const path = GITOPS_REPO.envPaths[env];
-
-  if (!path) {
-    throw new Error(`Unsupported environment: ${env}`);
-  }
-
-  const content = await fetchGitHubFile({
-    ...GITOPS_REPO,
-    path,
-  });
-
+function parseImageTag(content, path) {
   const match = content.match(/^\s*tag:\s*"?([^"\n]+)"?\s*$/m);
 
   if (!match) {
@@ -178,6 +198,39 @@ async function fetchHrBackendVersion(env = "dev") {
   }
 
   return match[1];
+}
+
+// Image tag currently set in the service's gitops-apps manifest, or null when
+// the manifest does not exist (the service has not been deployed to that env
+// yet). Any other failure propagates. `fetchFile` is injectable for tests.
+async function fetchGitopsImageTag(
+  service,
+  env = "dev",
+  fetchFile = fetchGitHubFile,
+) {
+  const path = gitopsManifestPath(service, env);
+
+  let content;
+  try {
+    content = await fetchFile({
+      owner: GITOPS_REPO.owner,
+      repo: GITOPS_REPO.repo,
+      ref: GITOPS_REPO.ref,
+      path,
+    });
+  } catch (error) {
+    if (error.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+
+  return parseImageTag(content, path);
+}
+
+// Kept for callers that import the old hr-backend-only helper.
+function fetchHrBackendVersion(env = "dev") {
+  return fetchGitopsImageTag("hr-backend", env);
 }
 
 function versionPattern(version) {
@@ -399,14 +452,17 @@ async function resolveVersionBranch({ name, env, version }) {
     return null;
   }
 
-  const isBackend = name === "hr-backend";
-  const manifestRepo = isBackend ? GITOPS_REPO : PORTAL_REPO;
+  const isGitops = GITOPS_SERVICES.includes(name);
+  const manifestRepo = isGitops ? GITOPS_REPO : PORTAL_REPO;
+  const manifestPath = isGitops
+    ? gitopsManifestPath(name, env)
+    : PORTAL_REPO.envPaths[env];
 
   const versionCommit = await findVersionCommit({
     owner: manifestRepo.owner,
     repo: manifestRepo.repo,
     ref: manifestRepo.ref,
-    path: manifestRepo.envPaths[env],
+    path: manifestPath,
     name,
     version,
   });
@@ -451,14 +507,22 @@ async function getHrmVersions({
   // yields one row instead of two identical ones.
   const normalizedTargets = [...new Set(requestedTargets.map(resolveTarget))];
   const needsPortalVersions = normalizedTargets.some(
-    (target) => target !== "hr-backend" && !GO_MODULES[target],
+    (target) => !GITOPS_SERVICES.includes(target) && !GO_MODULES[target],
   );
-  const needsHrBackend = normalizedTargets.includes("hr-backend");
+  const gitopsTargets = normalizedTargets.filter((target) =>
+    GITOPS_SERVICES.includes(target),
+  );
 
-  const [portalVersions, hrBackendVersion] = await Promise.all([
+  const [portalVersions, gitopsEntries] = await Promise.all([
     needsPortalVersions ? fetchPortalVersionMap(env) : Promise.resolve(null),
-    needsHrBackend ? fetchHrBackendVersion(env) : Promise.resolve(null),
+    Promise.all(
+      gitopsTargets.map(async (service) => [
+        service,
+        await fetchGitopsImageTag(service, env),
+      ]),
+    ),
   ]);
+  const gitopsVersions = Object.fromEntries(gitopsEntries);
 
   const results = await Promise.all(
     normalizedTargets.map(async (target) => {
@@ -486,12 +550,13 @@ async function getHrmVersions({
         }
       }
 
-      if (target === "hr-backend") {
-        return {
-          name: "hr-backend",
-          source: "gitops-apps",
-          version: hrBackendVersion,
-        };
+      if (GITOPS_SERVICES.includes(target)) {
+        const version = gitopsVersions[target] ?? null;
+        const result = { name: target, source: "gitops-apps", version };
+        if (version === null) {
+          result.note = `no ${env} manifest in gitops-apps (not deployed to ${env})`;
+        }
+        return result;
       }
 
       const packageName = normalizePortalPackageName(target);
@@ -580,10 +645,14 @@ if (require.main === module) {
 module.exports = {
   DEFAULT_TARGETS,
   SUPPORTED_TARGETS,
+  GITOPS_SERVICES,
   GO_MODULES,
   resolveTarget,
+  gitopsManifestPath,
+  parseImageTag,
   fetchGitHubFile,
   fetchPortalVersionMap,
+  fetchGitopsImageTag,
   fetchHrBackendVersion,
   findVersionCommit,
   findPublishRun,
