@@ -5,7 +5,7 @@ A collection of small utility tools.
 ## Structure
 
 - `firebase/` — Firebase Admin SDK utilities for user management
-- `mongo/` — MongoDB connection utilities, query runner, and portal-user permission resolver
+- `mongo/` — MongoDB connection utilities, query runner, portal-user permission resolver, and a dev-only sync of hr-backend's FeedMe roles across countries (`sync-feedme-roles.js`)
 - `hrm/` — HRM version lookup utilities
 - `grafana/` — Grafana connectivity and API query utilities
 - `couchdb/` — Read-only CouchDB connection and query utilities (sync-internal servers)
@@ -40,7 +40,8 @@ A collection of small utility tools.
 
 - Firebase scripts support `--prod` flag to switch from dev to production environment
 - Firebase service account keys (`firebaseKey*`) are gitignored — never commit them
-- Mongo scripts support `--prod` / `--local` flags to switch between dev/prod/local MongoDB URLs
+- Mongo scripts support `--prod` / `--local` flags to switch between dev/prod/local MongoDB URLs. The exception is `sync-feedme-roles.js`: its country-to-database map is dev's, so it refuses both
+- Tests, where a script has them, sit next to it as `<script>.test.js` and use Node's built-in runner: `node --test <script>.test.js`
 - Mongo connection URLs are stored in `mongo/.env` as `MONGO_URL_DEV`, `MONGO_URL_LOCAL`, and `MONGO_URL_PROD` (gitignored — never commit it)
 - k8s scripts support `--prod` (dev is default) and `--region <code>` (namespace `apps-<code>`, default `my`) or `--namespace <ns>`; they use the Twingate kubectl contexts (`twingate-dev-eks-api-server` / `twingate-prod-eks-api-server`), so Twingate must be connected
 - CouchDB scripts support `--prod` (dev is default) and `--region <code>` (e.g. `bn` for Brunei; default is Malaysia, no country code). Credentials live in `couchdb/.env` as `COUCH_URL_*`, `COUCH_USER_*`, `COUCH_PASSWORD_*` (gitignored — never commit it). CouchDB tooling is read-only for now.

@@ -75,6 +75,7 @@ MongoDB utilities for querying and updating data:
 - **update.js** — Preview and apply MongoDB updates safely
 - **portal-user.js** — Resolve a portal user's full permission chain (Users → PermissionUsers → PermissionAssignments → PermissionSets)
 - **sync-to-local.js** — Copy collections from DEV or PROD (`--prod`) to local MongoDB (drop & replace)
+- **sync-feedme-roles.js** — Copy hr-backend's FeedMe roles (`FeedmeRoles`) from one dev country to the others, add-only: roles a country lacks are added, and roles it already has, or only it has, are left alone. `--from` defaults to MY and `--to` to every other dev country. It prints the plan unless `--apply` is given. Dev only: it refuses `--prod` and `--local`. Tests: `node --test sync-feedme-roles.test.js`
 - **backup-user.js** — Back up Users, PermissionUsers, and PermissionAssignments docs for given UIDs to a JSON file
 - **find-duplicates.js** — Find `companyDB.Users` docs sharing a phoneNumber or email
 - **generate-duplicates-report.js** — Turn find-duplicates output (piped via stdin) into an HTML report
