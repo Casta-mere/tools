@@ -50,9 +50,9 @@ the `image.tag` in `clusters/<dev|production>/MY/<service>.yaml` in
 
 | Target          | hrm-service app      | ECR image       | Deploy workflow(s)                                   |
 | --------------- | -------------------- | --------------- | ---------------------------------------------------- |
-| `hr-backend`    | `apps/hrm-backend`   | `hr-backend`    | `deploy-hr-backend.yml`                              |
-| `audit-service` | `apps/audit-service` | `audit-service` | `deploy-audit-service.yml`                           |
-| `fm-hrm`        | `apps/hrm-mcp`       | `hrm-mcp`       | `deploy-hrm-mcp.yml`, `deploy-hrm-mcp-dev.yml`       |
+| `hr-backend`    | `apps/hrm-backend`   | `hr-backend`    | `hr-backend.yml` (before RFC-044: `deploy-hr-backend.yml`) |
+| `audit-service` | `apps/audit-service` | `audit-service` | `audit-service.yml` (before: `deploy-audit-service.yml`) |
+| `fm-hrm`        | `apps/hrm-mcp`       | `hrm-mcp`       | `fm-hrm.yml` (before: `deploy-hrm-mcp.yml`, `deploy-hrm-mcp-dev.yml`) |
 
 `fm-hrm` is the HRM MCP server for Remy. Its app directory and ECR image are
 both named `hrm-mcp`, but the k8s service and gitops manifest are `fm-hrm`,
@@ -92,8 +92,8 @@ run records the branch it was dispatched from. The script reconstructs it:
    `[created_at, updated_at]` window — match it against successful runs of
    the target's publish workflow (`publish-hrm-portal-trusted.yml`,
    `publish-hrm-permission-trusted.yml`, `publish-hrm-actionguard-trusted.yml`,
-   `deploy-hr-backend.yml`, `deploy-audit-service.yml`, `deploy-hrm-mcp.yml`
-   and `deploy-hrm-mcp-dev.yml`, with dormant legacy workflows as fallback).
+   `hr-backend.yml`, `audit-service.yml` and `fm-hrm.yml`, with the pre-RFC-044
+   `deploy-*.yml` files and other dormant legacy workflows as fallback).
    `deploy-hrm-mcp-reusable.yml` is `workflow_call` only — its runs are
    attributed to the caller — so it is not searched.
 3. The matched run's `head_branch`/`head_sha` are the source branch and

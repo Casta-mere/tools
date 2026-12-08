@@ -1,4 +1,4 @@
-// Run with: node --test hrm/
+// Run with: node --test hrm/hrmVersion.test.js
 // Pure-logic tests only; the live GitHub lookups are exercised by running the
 // CLI itself (node hrmVersion.js) against gh.
 const { test } = require("node:test");
@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const {
   SUPPORTED_TARGETS,
   GITOPS_SERVICES,
+  PUBLISH_WORKFLOWS,
   resolveTarget,
   gitopsManifestPath,
   parseImageTag,
@@ -75,4 +76,20 @@ test("other gitops fetch failures still propagate", async () => {
     throw Object.assign(new Error("gh: boom (HTTP 500)"), { status: undefined });
   };
   await assert.rejects(fetchGitopsImageTag("fm-hrm", "dev", fetchFile), /boom/);
+});
+
+test("gitops services search the RFC-044 <service>.yml deploy workflow first, old deploy-* as fallback", () => {
+  assert.deepEqual(PUBLISH_WORKFLOWS["hr-backend"].slice(0, 2), [
+    "hr-backend.yml",
+    "deploy-hr-backend.yml",
+  ]);
+  assert.deepEqual(PUBLISH_WORKFLOWS["audit-service"], [
+    "audit-service.yml",
+    "deploy-audit-service.yml",
+  ]);
+  assert.deepEqual(PUBLISH_WORKFLOWS["fm-hrm"], [
+    "fm-hrm.yml",
+    "deploy-hrm-mcp.yml",
+    "deploy-hrm-mcp-dev.yml",
+  ]);
 });

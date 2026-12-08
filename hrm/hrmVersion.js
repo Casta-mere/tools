@@ -65,15 +65,18 @@ const PUBLISH_WORKFLOWS = {
     "publish-hrm-permission.yml",
   ],
   "@feedmepos/hrm-actionguard": ["publish-hrm-actionguard-trusted.yml"],
+  // RFC-044 renamed the deploy workflows to <service>.yml (Dec 2026); the
+  // deploy-* files remain for versions published before the rename.
   "hr-backend": [
+    "hr-backend.yml",
     "deploy-hr-backend.yml",
     "deploy-hr-backend-dev.yml",
     "deploy-hr-backend-prod.yml",
   ],
-  "audit-service": ["deploy-audit-service.yml"],
+  "audit-service": ["audit-service.yml", "deploy-audit-service.yml"],
   // deploy-hrm-mcp-reusable.yml is workflow_call only; its runs are attributed
   // to these callers, so it is not listed.
-  "fm-hrm": ["deploy-hrm-mcp.yml", "deploy-hrm-mcp-dev.yml"],
+  "fm-hrm": ["fm-hrm.yml", "deploy-hrm-mcp.yml", "deploy-hrm-mcp-dev.yml"],
 };
 
 // Go modules in hrm-service, versioned purely by git tags "<prefix>/vX.Y.Z"
@@ -647,6 +650,7 @@ module.exports = {
   SUPPORTED_TARGETS,
   GITOPS_SERVICES,
   GO_MODULES,
+  PUBLISH_WORKFLOWS,
   resolveTarget,
   gitopsManifestPath,
   parseImageTag,
