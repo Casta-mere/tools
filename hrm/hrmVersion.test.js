@@ -35,15 +35,15 @@ test("gitops services sit between hr-backend and the Go modules in display order
 test("gitops manifest path maps prod to the production cluster folder", () => {
   assert.equal(
     gitopsManifestPath("audit-service", "dev"),
-    "clusters/dev/MY/audit-service.yaml",
+    "services/audit-service/dev/deploy.yaml",
   );
   assert.equal(
     gitopsManifestPath("fm-hrm", "prod"),
-    "clusters/production/MY/fm-hrm.yaml",
+    "services/fm-hrm/production/deploy.yaml",
   );
   assert.equal(
     gitopsManifestPath("hr-backend", "prod"),
-    "clusters/production/MY/hr-backend.yaml",
+    "services/hr-backend/production/deploy.yaml",
   );
 });
 
@@ -59,7 +59,7 @@ test("image tag is read from the manifest with or without quotes", () => {
 });
 
 test("image tag parse fails loudly when the manifest has no tag line", () => {
-  assert.throws(() => parseImageTag("image:\n  repository: x\n", "clusters/dev/MY/x.yaml"), /clusters\/dev\/MY\/x.yaml/);
+  assert.throws(() => parseImageTag("image:\n  repository: x\n", "services/x/dev/deploy.yaml"), /services\/x\/dev\/deploy.yaml/);
 });
 
 test("a missing gitops manifest (service not deployed to that env) yields null, not an error", async () => {

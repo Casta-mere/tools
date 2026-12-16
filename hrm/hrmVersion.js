@@ -19,18 +19,16 @@ const GITOPS_REPO = {
   ref: "main",
   // This tool says "prod"; the gitops-apps cluster folder is "production".
   clusterFolders: { dev: "dev", prod: "production" },
-  country: "MY",
 };
 
 // Backend services deployed from hrm-service whose running version is the
-// image tag in their gitops-apps manifest (clusters/<env>/MY/<service>.yaml).
+// image tag in their gitops-apps manifest (services/<service>/<env>/deploy.yaml).
 // The deploy run bumps that tag and commits "<service>: <env>: <tag>". All of
 // them go through the shared feedmepos/actions deploy workflow, so they share
 // one lookup path. In display order.
 //
 // - hr-backend     apps/hrm-backend (NestJS)
-// - audit-service  apps/audit-service (Go), dev only until a production
-//                  manifest lands in gitops-apps
+// - audit-service  apps/audit-service (Go)
 // - fm-hrm         apps/hrm-mcp (NestJS) — the HRM MCP server for Remy. Its
 //                  ECR image is "hrm-mcp" but the k8s/gitops service name is
 //                  "fm-hrm", which is the name this tool uses.
@@ -43,7 +41,7 @@ function gitopsManifestPath(service, env) {
     throw new Error(`Unsupported environment: ${env}`);
   }
 
-  return `clusters/${folder}/${GITOPS_REPO.country}/${service}.yaml`;
+  return `services/${service}/${folder}/deploy.yaml`;
 }
 
 const HRM_SERVICE_REPO = {

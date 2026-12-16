@@ -19,7 +19,7 @@ A collection of small utility tools.
 
 ## Current commands
 
-- `hrm-version` — Look up HRM frontend versions from portal (`mf-hrm-portal`, `hrm-permission`, `hrm-actionguard`) and backend service image tags from gitops-apps (`hr-backend`, `audit-service`, `fm-hrm`; `hrm-mcp` is an alias for `fm-hrm`) for both dev and prod, plus Go module versions (`go-permission`, `go-actionguard`) from hrm-service git tags, with the source branch each version was published from (resolved via hrm-service publish/deploy workflow runs or tag/branch containment; `--no-branch` to skip). A service missing a manifest in an env (audit-service in prod, as of 2026-10-20) reports `version: null` with a note.
+- `hrm-version` — Look up HRM frontend versions from portal (`mf-hrm-portal`, `hrm-permission`, `hrm-actionguard`) and backend service image tags from gitops-apps (`hr-backend`, `audit-service`, `fm-hrm`; `hrm-mcp` is an alias for `fm-hrm`) for both dev and prod, plus Go module versions (`go-permission`, `go-actionguard`) from hrm-service git tags, with the source branch each version was published from (resolved via hrm-service publish/deploy workflow runs or tag/branch containment; `--no-branch` to skip). A service missing a manifest in an env reports `version: null` with a note.
 - `mongo` — Query MongoDB databases and collections
 - `mongo-update` — Update MongoDB documents with mandatory preview and confirmation; includes permission-aware workflow for portal users
 - `portal-user` — Look up portal users with full permission resolution (Users → PermissionUsers → PermissionAssignments → PermissionSets)
