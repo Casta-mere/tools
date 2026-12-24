@@ -209,7 +209,10 @@ async function fetchPortalVersionMap(env = "dev") {
 }
 
 function findImageTag(content) {
-  return content.match(/^\s*tag:\s*"?([^"\n]+)"?\s*$/m)?.[1] ?? null;
+  // Spaces/tabs only: \s would run on to the next line when the tag is empty.
+  return (
+    content.match(/^[ \t]*tag:[ \t]*"?([^"\s#]*)"?[ \t]*(?:#.*)?$/m)?.[1] || null
+  );
 }
 
 function parseImageTag(content, path) {

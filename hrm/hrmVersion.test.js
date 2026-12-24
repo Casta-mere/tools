@@ -58,6 +58,19 @@ test("image tag is read from the manifest with or without quotes", () => {
   assert.equal(parseImageTag(bare, "p"), "0.1.0-dev.5");
 });
 
+const EMPTY_TAG = "image:\n  tag:\n  pullPolicy: Always\n";
+
+test("an empty tag is not read from the next YAML field", () => {
+  assert.throws(() => parseImageTag(EMPTY_TAG, "p"), /Could not find image tag/);
+  assert.throws(() => parseImageTag('tag: ""\n', "p"), /Could not find image tag/);
+  assert.throws(() => parseImageTag("tag: # set by CI\n", "p"), /Could not find image tag/);
+});
+
+test("a trailing comment is not part of the image tag", () => {
+  assert.equal(parseImageTag('tag: "1.2.3" # pinned\n', "p"), "1.2.3");
+  assert.equal(parseImageTag("tag: 1.2.3 # pinned\n", "p"), "1.2.3");
+});
+
 test("image tag parse fails loudly when the manifest has no tag line", () => {
   assert.throws(() => parseImageTag("image:\n  repository: x\n", "services/x/dev/deploy.yaml"), /services\/x\/dev\/deploy.yaml/);
 });
@@ -113,6 +126,11 @@ test("a MY pin tag wins over the env default", async () => {
 
 test("a MY pin without a tag falls back to the env default", async () => {
   assert.equal(await devTag({ [PIN]: "image: {}\n", [DEFAULT]: tagged("base") }), "base");
+});
+
+test("a MY pin with an empty tag falls back to the env default", async () => {
+  const pin = "image:\n  tag:\n  pullPolicy: Always\n";
+  assert.equal(await devTag({ [PIN]: pin, [DEFAULT]: tagged("base") }), "base");
 });
 
 test("a missing MY pin falls back to the env default", async () => {
