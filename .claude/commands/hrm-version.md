@@ -42,7 +42,7 @@ node {{REPO_ROOT}}/hrm/hrmVersion.js --prod [--no-branch] [mf-hrm-portal hrm-per
 - Portal package names may also be passed with the `@feedmepos/` scope.
 - Data sources:
   - `feedmepos/portal` branch `ci` (`mf-hrm-portal`, `hrm-permission`, `hrm-actionguard`)
-  - `feedmepos/gitops-apps` branch `main`, `services/<service>/<dev|production>/deploy.yaml` image tag (`hr-backend`, `audit-service`, `fm-hrm`)
+  - `feedmepos/gitops-apps` branch `main`, image tag from `services/<service>/<dev|production>/MY/deploy.yaml` when it sets one, otherwise `services/<service>/<dev|production>/deploy.yaml` (`hr-backend`, `audit-service`, `fm-hrm`)
   - `feedmepos/hrm-service` git tags (`packages/permission/go/v*` for go-permission, `actionguard/lib/v*` for go-actionguard)
 - `fm-hrm` is the HRM MCP server for Remy (`apps/hrm-mcp` in hrm-service); its ECR image is named `hrm-mcp` but the k8s/gitops service is `fm-hrm`. `audit-service` is the Go POS audit-log service (`apps/audit-service`).
 - Branch resolution for portal/gitops targets correlates the version-bump commit in the manifest repo with the publishing GitHub Actions run in `feedmepos/hrm-service` (`hr-backend.yml`, `audit-service.yml`, `fm-hrm.yml` since RFC-044, with the older `deploy-hr-backend.yml`, `deploy-audit-service.yml`, `deploy-hrm-mcp.yml` / `deploy-hrm-mcp-dev.yml` as fallback, `publish-hrm-*-trusted.yml`); the run's `head_branch`/`head_sha` identify the source branch and commit. `latest` means that commit is still the branch tip.

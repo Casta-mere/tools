@@ -93,3 +93,32 @@ test("gitops services search the RFC-044 <service>.yml deploy workflow first, ol
     "deploy-hrm-mcp-dev.yml",
   ]);
 });
+
+// Fake gitops repo: paths not listed answer 404.
+const gitopsFiles = (files) => async ({ path }) => {
+  if (!(path in files)) {
+    throw Object.assign(new Error("gh: Not Found (HTTP 404)"), { status: 404 });
+  }
+  return files[path];
+};
+const PIN = "services/audit-service/dev/MY/deploy.yaml";
+const DEFAULT = "services/audit-service/dev/deploy.yaml";
+const tagged = (tag) => `image:\n  tag: ${tag}\n`;
+const devTag = (files) =>
+  fetchGitopsImageTag("audit-service", "dev", gitopsFiles(files));
+
+test("a MY pin tag wins over the env default", async () => {
+  assert.equal(await devTag({ [PIN]: tagged("pinned"), [DEFAULT]: tagged("base") }), "pinned");
+});
+
+test("a MY pin without a tag falls back to the env default", async () => {
+  assert.equal(await devTag({ [PIN]: "image: {}\n", [DEFAULT]: tagged("base") }), "base");
+});
+
+test("a missing MY pin falls back to the env default", async () => {
+  assert.equal(await devTag({ [DEFAULT]: tagged("base") }), "base");
+});
+
+test("no MY pin and no env default yields null", async () => {
+  assert.equal(await devTag({}), null);
+});
