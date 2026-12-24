@@ -61,7 +61,8 @@ so that is the target name here (`hrm-mcp` is accepted as an alias).
 
 When a service has no manifest for the requested environment the result is
 `version: null` with a `note` saying so instead of an error, so the rest of
-the lookup still completes.
+the lookup still completes. A manifest that can't be read, or an env default
+with no image tag, gives `version: null` with a `versionError` instead.
 
 ### Why two Go modules, not three
 

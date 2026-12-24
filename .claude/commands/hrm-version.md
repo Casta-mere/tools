@@ -26,7 +26,7 @@ node {{REPO_ROOT}}/hrm/hrmVersion.js --prod [--no-branch] [mf-hrm-portal hrm-per
 2. If `$ARGUMENTS` includes one or more target names, pass the same target list to both commands, but drop the `go-*` targets from the `--prod` run. If only Go module targets were requested, run the dev command once and skip the prod run entirely.
 3. Ignore `prod` and `--prod` in `$ARGUMENTS` because this command should always fetch both environments.
 4. Branch resolution is on by default. Pass `--no-branch` only if the user asks to skip branch info (faster).
-5. Present the env-split targets (`source: "portal"` / `"gitops-apps"`) as a table with columns: target, dev version, dev branch, prod version, prod branch. A `version: null` cell means the service has no manifest in that environment yet — show `—` for both the version and branch cells and mention the row's `note` below the table.
+5. Present the env-split targets (`source: "portal"` / `"gitops-apps"`) as a table with columns: target, dev version, dev branch, prod version, prod branch. A `version: null` cell with a `note` means the service has no manifest in that environment yet; with a `versionError` it means the lookup failed. Either way show `—` for both the version and branch cells and mention the row's `note` or `versionError` below the table.
 6. Present the Go modules (`source: "git-tag"`) as a second small table with columns: module, version, branch. Use the `version` field (e.g. `v0.0.2`); show the full `tag` only if the user asks.
 7. Format each branch cell from the JSON fields:
    - `branch` with `latest: true` → `<branch> (latest)`

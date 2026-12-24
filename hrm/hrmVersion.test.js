@@ -11,7 +11,10 @@ const {
   resolveTarget,
   gitopsManifestPath,
   parseImageTag,
+  fetchGitopsImage,
   fetchGitopsImageTag,
+  versionSearchPaths,
+  getHrmVersions,
 } = require("./hrmVersion");
 
 test("audit-service and fm-hrm are supported targets", () => {
@@ -139,4 +142,50 @@ test("a missing MY pin falls back to the env default", async () => {
 
 test("no MY pin and no env default yields null", async () => {
   assert.equal(await devTag({}), null);
+});
+
+test("a tag in an inline image map is read", () => {
+  assert.equal(parseImageTag('image: { tag: "1.2.3" }\n', "p"), "1.2.3");
+  assert.equal(parseImageTag("image: {tag: 1.2.3}\n", "p"), "1.2.3");
+  assert.equal(parseImageTag("image: { repository: x, tag: 1.2.3, pullPolicy: Always }\n", "p"), "1.2.3");
+});
+
+test("a commented-out tag is ignored", () => {
+  assert.throws(() => parseImageTag("# tag: 1.2.3\n# image: { tag: 1.2.3 }\n", "p"), /Could not find image tag/);
+});
+
+test("single quotes are stripped and YAML nulls count as no tag", () => {
+  assert.equal(parseImageTag("tag: '1.2.3'\n", "p"), "1.2.3");
+  for (const empty of ["''", "null", "~"]) {
+    assert.throws(() => parseImageTag(`tag: ${empty}\n`, "p"), /Could not find image tag/);
+  }
+});
+
+test("the manifest that sets the tag is reported", async () => {
+  const image = (files) => fetchGitopsImage("audit-service", "dev", gitopsFiles(files));
+  assert.deepEqual(await image({ [PIN]: tagged("a"), [DEFAULT]: tagged("b") }), { tag: "a", path: PIN });
+  assert.deepEqual(await image({ [PIN]: "image: {}\n", [DEFAULT]: tagged("b") }), { tag: "b", path: DEFAULT });
+});
+
+test("an old pin's history is not searched when the env default sets the version", () => {
+  const legacy = "clusters/dev/MY/audit-service.yaml";
+  assert.deepEqual(versionSearchPaths("audit-service", "dev", DEFAULT), [DEFAULT, legacy]);
+  assert.deepEqual(versionSearchPaths("audit-service", "dev", PIN), [PIN, DEFAULT, legacy]);
+  assert.deepEqual(versionSearchPaths("audit-service", "dev"), [PIN, DEFAULT, legacy]);
+});
+
+test("one service without a tag does not hide the others", async () => {
+  const [hr, audit, fm] = await getHrmVersions({
+    targets: ["hr-backend", "audit-service", "fm-hrm"],
+    resolveBranches: false,
+    fetchFile: gitopsFiles({
+      "services/hr-backend/dev/deploy.yaml": "image: {}\n",
+      [DEFAULT]: tagged("base"),
+    }),
+  });
+  assert.equal(hr.version, null);
+  assert.match(hr.versionError, /Could not find image tag/);
+  assert.deepEqual(audit, { name: "audit-service", source: "gitops-apps", version: "base" });
+  assert.equal(fm.version, null);
+  assert.match(fm.note, /not deployed to dev/);
 });
