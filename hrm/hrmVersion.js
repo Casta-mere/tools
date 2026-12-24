@@ -19,18 +19,19 @@ const GITOPS_REPO = {
   ref: "main",
   // This tool says "prod"; the gitops-apps cluster folder is "production".
   clusterFolders: { dev: "dev", prod: "production" },
+  // Per-country override folder; its image tag wins over the env default.
   country: "MY",
 };
 
 // Backend services deployed from hrm-service whose running version is the
-// image tag in their gitops-apps manifest (clusters/<env>/MY/<service>.yaml).
+// image tag in their gitops-apps manifest (services/<service>/<env>/deploy.yaml,
+// overridden by <env>/MY/deploy.yaml when that sets a tag).
 // The deploy run bumps that tag and commits "<service>: <env>: <tag>". All of
 // them go through the shared feedmepos/actions deploy workflow, so they share
 // one lookup path. In display order.
 //
 // - hr-backend     apps/hrm-backend (NestJS)
-// - audit-service  apps/audit-service (Go), dev only until a production
-//                  manifest lands in gitops-apps
+// - audit-service  apps/audit-service (Go)
 // - fm-hrm         apps/hrm-mcp (NestJS) — the HRM MCP server for Remy. Its
 //                  ECR image is "hrm-mcp" but the k8s/gitops service name is
 //                  "fm-hrm", which is the name this tool uses.
@@ -43,7 +44,20 @@ function gitopsManifestPath(service, env) {
     throw new Error(`Unsupported environment: ${env}`);
   }
 
-  return `clusters/${folder}/${GITOPS_REPO.country}/${service}.yaml`;
+  return `services/${service}/${folder}/deploy.yaml`;
+}
+
+// Every path that has carried the service's tag, in precedence order: country
+// pin, env default, and the pre-move layout (older bump commits live there).
+function gitopsManifestPaths(service, env) {
+  const envDefault = gitopsManifestPath(service, env);
+  const { country, clusterFolders } = GITOPS_REPO;
+
+  return [
+    envDefault.replace(/deploy\.yaml$/, `${country}/deploy.yaml`),
+    envDefault,
+    `clusters/${clusterFolders[env]}/${country}/${service}.yaml`,
+  ];
 }
 
 const HRM_SERVICE_REPO = {
@@ -110,7 +124,8 @@ const SUPPORTED_TARGETS = [
 
 const DEFAULT_TARGETS = SUPPORTED_TARGETS;
 
-const COMMIT_SEARCH_MAX_PAGES = 5;
+// The portal manifest is shared, so rarely-published packages sink many pages deep.
+const COMMIT_SEARCH_MAX_PAGES = 20;
 const RUN_SEARCH_MAX_PAGES = 3;
 // The version-setting commit is pushed by the workflow run itself, so it must
 // fall inside [run.created_at, run.updated_at]; tolerance absorbs clock skew.
@@ -193,42 +208,83 @@ async function fetchPortalVersionMap(env = "dev") {
   return JSON.parse(content);
 }
 
-function parseImageTag(content, path) {
-  const match = content.match(/^\s*tag:\s*"?([^"\n]+)"?\s*$/m);
-
+function findImageTag(content) {
+  // Accepts `tag:` on its own line or inside an inline `image: { ... }` map.
+  // Spaces/tabs only: \s would run on to the next line when the tag is empty.
+  const match = content.match(
+    /^[ \t]*(?:image:[ \t]*\{(?:[^#}\n]*,)?[ \t]*)?tag:[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^\s#,}"']*))/m,
+  );
   if (!match) {
+    return null;
+  }
+
+  const [, doubleQuoted, singleQuoted, plain] = match;
+  // Unquoted null and ~ are YAML nulls, i.e. no tag.
+  if (plain === "null" || plain === "~") {
+    return null;
+  }
+  return doubleQuoted || singleQuoted || plain || null;
+}
+
+function parseImageTag(content, path) {
+  const tag = findImageTag(content);
+
+  if (!tag) {
     throw new Error(`Could not find image tag in ${path}`);
   }
 
-  return match[1];
+  return tag;
 }
 
-// Image tag currently set in the service's gitops-apps manifest, or null when
-// the manifest does not exist (the service has not been deployed to that env
-// yet). Any other failure propagates. `fetchFile` is injectable for tests.
-async function fetchGitopsImageTag(
+// Image tag currently in effect in the service's gitops-apps manifests, and the
+// manifest that sets it: the country pin if it has a tag, else the env default.
+// Null when the env default
+// does not exist (the service has not been deployed to that env yet). Any other
+// failure propagates. `fetchFile` is injectable for tests.
+async function fetchGitopsImage(
   service,
   env = "dev",
   fetchFile = fetchGitHubFile,
 ) {
-  const path = gitopsManifestPath(service, env);
-
-  let content;
-  try {
-    content = await fetchFile({
-      owner: GITOPS_REPO.owner,
-      repo: GITOPS_REPO.repo,
-      ref: GITOPS_REPO.ref,
-      path,
-    });
-  } catch (error) {
-    if (error.status === 404) {
-      return null;
+  const [pinPath, defaultPath] = gitopsManifestPaths(service, env);
+  const read = async (path) => {
+    try {
+      return await fetchFile({
+        owner: GITOPS_REPO.owner,
+        repo: GITOPS_REPO.repo,
+        ref: GITOPS_REPO.ref,
+        path,
+      });
+    } catch (error) {
+      if (error.status === 404) {
+        return null;
+      }
+      throw error;
     }
-    throw error;
+  };
+
+  const pin = await read(pinPath);
+  const pinnedTag = pin === null ? null : findImageTag(pin);
+  if (pinnedTag) {
+    return { tag: pinnedTag, path: pinPath };
   }
 
-  return parseImageTag(content, path);
+  const content = await read(defaultPath);
+  return content === null
+    ? null
+    : { tag: parseImageTag(content, defaultPath), path: defaultPath };
+}
+
+async function fetchGitopsImageTag(service, env, fetchFile) {
+  return (await fetchGitopsImage(service, env, fetchFile))?.tag ?? null;
+}
+
+// Manifests whose history can hold the commit that set the running version,
+// starting at the one that sets it now. When that is the env default, the
+// country pin is left out: a match there would be an earlier, unrelated pin.
+function versionSearchPaths(service, env, manifestPath) {
+  const paths = gitopsManifestPaths(service, env);
+  return paths.slice(Math.max(0, paths.indexOf(manifestPath)));
 }
 
 // Kept for callers that import the old hr-backend-only helper.
@@ -450,25 +506,31 @@ async function resolveGoTagBranch(sha) {
   return { branch: null, note: "tag commit not on main/dev and no associated PR" };
 }
 
-async function resolveVersionBranch({ name, env, version }) {
+async function resolveVersionBranch({ name, env, version, manifestPath }) {
   if (!version) {
     return null;
   }
 
   const isGitops = GITOPS_SERVICES.includes(name);
   const manifestRepo = isGitops ? GITOPS_REPO : PORTAL_REPO;
-  const manifestPath = isGitops
-    ? gitopsManifestPath(name, env)
-    : PORTAL_REPO.envPaths[env];
+  const manifestPaths = isGitops
+    ? versionSearchPaths(name, env, manifestPath)
+    : [PORTAL_REPO.envPaths[env]];
 
-  const versionCommit = await findVersionCommit({
-    owner: manifestRepo.owner,
-    repo: manifestRepo.repo,
-    ref: manifestRepo.ref,
-    path: manifestPath,
-    name,
-    version,
-  });
+  let versionCommit = null;
+  for (const path of manifestPaths) {
+    versionCommit = await findVersionCommit({
+      owner: manifestRepo.owner,
+      repo: manifestRepo.repo,
+      ref: manifestRepo.ref,
+      path,
+      name,
+      version,
+    });
+    if (versionCommit) {
+      break;
+    }
+  }
 
   if (!versionCommit) {
     return { branch: null, note: "version-setting commit not found" };
@@ -504,6 +566,7 @@ async function getHrmVersions({
   env = "dev",
   targets = DEFAULT_TARGETS,
   resolveBranches = true,
+  fetchFile = fetchGitHubFile,
 }) {
   const requestedTargets = targets.length > 0 ? targets : DEFAULT_TARGETS;
   // Dedupe after aliasing so passing both an alias and its canonical name
@@ -519,13 +582,17 @@ async function getHrmVersions({
   const [portalVersions, gitopsEntries] = await Promise.all([
     needsPortalVersions ? fetchPortalVersionMap(env) : Promise.resolve(null),
     Promise.all(
-      gitopsTargets.map(async (service) => [
-        service,
-        await fetchGitopsImageTag(service, env),
-      ]),
+      gitopsTargets.map(async (service) => {
+        // One unreadable service must not hide the others' versions.
+        try {
+          return [service, { image: await fetchGitopsImage(service, env, fetchFile) }];
+        } catch (error) {
+          return [service, { error }];
+        }
+      }),
     ),
   ]);
-  const gitopsVersions = Object.fromEntries(gitopsEntries);
+  const gitopsImages = Object.fromEntries(gitopsEntries);
 
   const results = await Promise.all(
     normalizedTargets.map(async (target) => {
@@ -554,9 +621,17 @@ async function getHrmVersions({
       }
 
       if (GITOPS_SERVICES.includes(target)) {
-        const version = gitopsVersions[target] ?? null;
-        const result = { name: target, source: "gitops-apps", version };
-        if (version === null) {
+        const { image, error } = gitopsImages[target];
+        const result = {
+          name: target,
+          source: "gitops-apps",
+          version: image?.tag ?? null,
+        };
+        if (error) {
+          result.versionError = error.message;
+        } else if (image) {
+          result.manifestPath = image.path;
+        } else {
           result.note = `no ${env} manifest in gitops-apps (not deployed to ${env})`;
         }
         return result;
@@ -572,12 +647,12 @@ async function getHrmVersions({
   );
 
   if (!resolveBranches) {
-    return results.map(({ commitSha, ...rest }) => rest);
+    return results.map(({ commitSha, manifestPath, ...rest }) => rest);
   }
 
   return Promise.all(
     results.map(async (result) => {
-      const { commitSha, ...base } = result;
+      const { commitSha, manifestPath, ...base } = result;
 
       if (GO_MODULES[base.name]) {
         if (!commitSha) {
@@ -596,6 +671,7 @@ async function getHrmVersions({
           name: base.name,
           env,
           version: base.version,
+          manifestPath,
         });
         return branchInfo ? { ...base, ...branchInfo } : base;
       } catch (error) {
@@ -656,7 +732,9 @@ module.exports = {
   parseImageTag,
   fetchGitHubFile,
   fetchPortalVersionMap,
+  fetchGitopsImage,
   fetchGitopsImageTag,
+  versionSearchPaths,
   fetchHrBackendVersion,
   findVersionCommit,
   findPublishRun,

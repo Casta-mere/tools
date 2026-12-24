@@ -3,7 +3,7 @@
 Fetch HRM-related versions from:
 
 - `feedmepos/portal` package version manifests on branch `ci`
-- `feedmepos/gitops-apps` service manifests on branch `main` (`clusters/<dev|production>/MY/<service>.yaml` image tag) for `hr-backend`, `audit-service` and `fm-hrm`
+- `feedmepos/gitops-apps` service manifests on branch `main` (image tag from `services/<service>/<dev|production>/MY/deploy.yaml` when it sets one, otherwise `services/<service>/<dev|production>/deploy.yaml`) for `hr-backend`, `audit-service` and `fm-hrm`
 - `feedmepos/hrm-service` git tags for the Go modules (`packages/permission/go/v*`, `actionguard/lib/v*`)
 
 Each version is also resolved back to the git branch it was published from
@@ -43,8 +43,9 @@ to `go-permission`, and `hrm-mcp` resolves to `fm-hrm`.
 
 `hr-backend`, `audit-service` and `fm-hrm` are backend services built from
 `feedmepos/hrm-service` and rolled out by ArgoCD. Their running version is
-the `image.tag` in `clusters/<dev|production>/MY/<service>.yaml` in
-`feedmepos/gitops-apps`, which the deploy workflow bumps with a commit
+the `image.tag` in `feedmepos/gitops-apps`: from
+`services/<service>/<dev|production>/MY/deploy.yaml` when it sets one,
+otherwise `services/<service>/<dev|production>/deploy.yaml`, which the deploy workflow bumps with a commit
 `<service>: <env>: <tag>`. All three go through the shared
 `feedmepos/actions` deploy workflow, so one lookup path serves them all.
 
@@ -58,11 +59,10 @@ the `image.tag` in `clusters/<dev|production>/MY/<service>.yaml` in
 both named `hrm-mcp`, but the k8s service and gitops manifest are `fm-hrm`,
 so that is the target name here (`hrm-mcp` is accepted as an alias).
 
-When a service has no manifest for the requested environment (as of
-2026-10-20 `audit-service` exists in dev only), the result is
+When a service has no manifest for the requested environment the result is
 `version: null` with a `note` saying so instead of an error, so the rest of
-the lookup still completes. Once the production manifest lands in
-gitops-apps the prod version resolves with no change here.
+the lookup still completes. A manifest that can't be read, or an env default
+with no image tag, gives `version: null` with a `versionError` instead.
 
 ### Why two Go modules, not three
 
